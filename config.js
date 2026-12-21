@@ -1,3 +1,2 @@
-// API_URL: https://<project>.supabase.co/rest/v1/rpc/stations_api , API_KEY: the public (anon / publishable) key.
-const API_URL = '';
-const API_KEY = '';
+const API_URL = 'https://omfvxgzhdupdhmtkjver.supabase.co/rest/v1/rpc/stations_api';
+const API_KEY = 'sb_publishable_30bitFUhlqhUdsplO-QK7A_dUxsHSZB';

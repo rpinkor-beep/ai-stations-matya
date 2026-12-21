@@ -14,7 +14,7 @@ insert into public.workshop_config values
   ('host_code', '"CHANGE_ME"'),
   ('links', '{"1":"https://share.gemini.google/FgqSqml7CTXN","2":"","3":"","4":"https://share.gemini.google/RikvvGT2lQfx"}');
 
-create function public.stations_api(body jsonb) returns jsonb
+create or replace function public.stations_api(body jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   route text := body->>'route'; action text := body->>'action';
@@ -23,17 +23,22 @@ declare
   k text; d jsonb; filled text; g text; url text;
 begin
   if route = 'config' then
-    return jsonb_build_object('links', (select c.value from public.workshop_config c where c.key = 'links'));
+    return jsonb_build_object('links', (select c.value from public.workshop_config c where c.key = 'links'),
+      'groups', (select coalesce(jsonb_object_agg(w.data->>'group', w.data->'a'), '{}') from public.workshop_answers w where w.kind = 'station'));
   end if;
 
   if route = 'answer' then
-    if id !~ '^[a-z0-9-]{16,40}$' then return '{"error":"bad_request"}'; end if;
     if body->>'kind' = 'station' and grp ~ '^[1-4]$' then
-      d := jsonb_build_array(left(btrim(coalesce(body#>>'{answers,0}', '')), 2000), left(btrim(coalesce(body#>>'{answers,1}', '')), 2000), left(btrim(coalesce(body#>>'{answers,2}', '')), 2000));
-      filled := concat(d->>0, d->>1, d->>2);
-      d := jsonb_build_object('group', grp, 'name', nm, 'a', d);
-      k := 'station/' || grp || '/' || id;
-    elsif body->>'kind' = 'personal' then
+      -- One shared answer per group. A null item means "not changed", so two phones in a group do not erase each other.
+      if jsonb_typeof(body->'answers') is distinct from 'array' then return '{"error":"bad_request"}'; end if;
+      d := jsonb_build_array(left(btrim(body#>>'{answers,0}'), 2000), left(btrim(body#>>'{answers,1}'), 2000), left(btrim(body#>>'{answers,2}'), 2000));
+      insert into public.workshop_answers as w (key, kind, data)
+        values ('station/' || grp, 'station', jsonb_build_object('group', grp, 'a', jsonb_build_array(coalesce(d->>0, ''), coalesce(d->>1, ''), coalesce(d->>2, ''))))
+        on conflict (key) do update set updated_at = clock_timestamp(), data = jsonb_build_object('group', grp, 'a',
+          jsonb_build_array(coalesce(d->>0, w.data#>>'{a,0}'), coalesce(d->>1, w.data#>>'{a,1}'), coalesce(d->>2, w.data#>>'{a,2}')));
+      return '{"ok":true}';
+    elsif body->>'kind' = 'personal' and id ~ '^[a-z0-9-]{16,40}$' then
+      if nm = '' then return '{"error":"name"}'; end if;
       select coalesce(jsonb_agg(left(t.v, 40)), '[]') into d from (
         select e.v from jsonb_array_elements_text(case when jsonb_typeof(body->'tools') = 'array' then body->'tools' else '[]'::jsonb end) as e(v) where btrim(e.v) <> '' limit 12) t;
       d := jsonb_build_object('name', nm, 'tools', d, 'other', left(btrim(coalesce(body->>'other', '')), 200), 'level', left(btrim(coalesce(body->>'level', '')), 60),

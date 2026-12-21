@@ -8,7 +8,7 @@ body{min-height:100vh;display:flex;flex-direction:column}
 .login{margin:auto;width:min(420px,calc(100% - 40px));background:#fff;border-radius:8px;padding:28px}.login form{display:grid;gap:14px;margin-top:18px}
 #code{font-size:2rem;text-align:center;letter-spacing:.4em;direction:ltr}
 nav{background:var(--ink);display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 20px}
-nav button{min-height:44px;padding:.3rem 1rem;background:transparent;color:#fff;border-color:transparent}nav button[aria-current]{background:var(--yellow);color:var(--ink)}
+nav button,nav .exit{min-height:44px;padding:.3rem 1rem;background:transparent;color:#fff;border-color:transparent}nav button[aria-current]{background:var(--yellow);color:var(--ink)}
 #live{color:#fff;margin-inline-start:auto;font-size:.9rem}#live.bad{background:#fff;color:#a3160c;font-weight:700;padding:.2rem .6rem;border-radius:6px}
 main{flex:1;display:flex;flex-direction:column}
 .lobby{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
@@ -24,8 +24,8 @@ main{flex:1;display:flex;flex-direction:column}
 .q p{font-size:clamp(1rem,1.5vw,1.4rem)}.q h1{font-size:clamp(1.6rem,3.2vw,3rem);margin-top:.3rem;max-width:28em}
 .answers{flex:1;padding:24px clamp(20px,3vw,48px);display:grid;gap:18px;align-content:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
 .a{all:unset;box-sizing:border-box;cursor:pointer;background:var(--pale);border-radius:8px;padding:20px 24px;font-size:clamp(1.15rem,1.9vw,1.75rem);line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
-.a:focus-visible{outline:4px solid #1a73ff}.a small{display:block;font-size:.65em;font-weight:700;color:var(--soft);margin-top:.5rem}
-.a[aria-pressed=true]{background:var(--yellow)}.a[aria-pressed=true] small{color:var(--ink)}
+.a:focus-visible{outline:4px solid #1a73ff}
+.a[aria-pressed=true]{background:var(--yellow)}
 .cols{grid-template-columns:repeat(4,minmax(0,1fr))}.col{display:grid;gap:12px;align-content:start}.col h2{display:flex;gap:.7rem;align-items:center;font-size:1.15rem}.cols .a{font-size:clamp(1.05rem,1.35vw,1.4rem);padding:16px 18px}
 .empty{color:var(--soft);font-size:1.15rem}
 .step{display:flex;justify-content:space-between;gap:12px;padding:14px clamp(20px,3vw,48px);border-top:2px solid var(--line);position:sticky;bottom:0;background:#fff}
@@ -47,12 +47,12 @@ const main = h('main'), live = h('span', { id: 'live', role: 'status' });
 const VIEWS = { lobby: 'פתיחה', show: 'מסקנות להקרנה', me: 'אישי – רק לי', set: 'הגדרות' };
 const nav = h('nav');
 const drawNav = () => nav.replaceChildren(...Object.entries(VIEWS).map(([k, t]) => h('button', { type: 'button', 'aria-current': view === k && 'page', onclick: () => open(k) }, t)),
-  document.fullscreenEnabled && h('button', { type: 'button', onclick: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}) }, 'מסך מלא') || '', live);
+  document.fullscreenEnabled && h('button', { type: 'button', onclick: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}) }, 'מסך מלא') || '', h('a', { href: './', className: 'btn exit' }, 'למסך המשתתפות'), live);
 const open = k => { view = k; me = null; drawNav(); draw(); scrollTo(0, 0) };
 const draw = () => main.replaceChildren(...[{ lobby, show, me: mine, set }[view]()].flat().filter(Boolean));
 const of = x => rows.filter(r => r.group === String(x));
 const said = (x, i) => of(x).filter(r => r.a[i]);
-const amount = n => n === 0 ? 'עוד אין תשובות' : n === 1 ? 'תשובה אחת' : `${n} תשובות`;
+const amount = x => { const n = QUESTIONS.filter((s, i) => said(x, i).length).length; return n ? `נענו ${n} מתוך 3` : 'עוד אין תשובות' };
 
 function qr() {
   try { const c = qrcode(0, 'M'); c.addData(joinUrl); c.make(); const n = c.getModuleCount(); let p = '';
@@ -64,9 +64,9 @@ function qr() {
 const lobby = () => h('div', { className: 'lobby' },
   h('div', { className: 'join studs' }, h('div', { className: 'sign' }, h('h1', {}, 'סורקות ומצטרפות'), qr(), h('bdi', { dir: 'ltr' }, joinUrl.replace(/^https?:\/\//, '')))),
   h('div', { className: 'stops' }, [1, 2, 3, 4].map(x => h('button', { type: 'button', 'data-g': x, onclick() { by = 'g'; g = x; q = 0; open('show') } },
-    h('span', { className: 'num' }, x), h('span', { className: 't' }, STATIONS[x].title, h('small', {}, madeWith(x))), h('span', { className: 'n' }, amount(of(x).length))))));
+    h('span', { className: 'num' }, x), h('span', { className: 't' }, STATIONS[x].title, h('small', {}, madeWith(x))), h('span', { className: 'n' }, amount(x))))));
 
-const card = (r, i) => { const k = r.key + i; return h('button', { type: 'button', className: 'a', 'aria-pressed': String(lit.has(k)), onclick(e) { lit.has(k) ? lit.delete(k) : lit.add(k); e.currentTarget.setAttribute('aria-pressed', lit.has(k)) } }, r.a[i], r.name && h('small', {}, r.name)) };
+const card = (r, i) => { const k = r.key + i; return h('button', { type: 'button', className: 'a', 'aria-pressed': String(lit.has(k)), onclick(e) { lit.has(k) ? lit.delete(k) : lit.add(k); e.currentTarget.setAttribute('aria-pressed', lit.has(k)) } }, r.a[i]) };
 const press = (on, t, f, x) => h('button', { type: 'button', 'aria-pressed': String(on), 'data-g': x, onclick() { f(); draw() } }, t);
 function move(n) {
   if (by === 'q') q = Math.max(0, Math.min(2, q + n));
@@ -80,8 +80,8 @@ function show() {
       by === 'g' && [1, 2, 3, 4].map(x => press(g === x, `קבוצה ${x}`, () => g = x, x)), by === 'g' && h('i'),
       QUESTIONS.map((s, i) => press(q === i, s.short, () => q = i))),
     h('div', { className: 'q', 'data-g': by === 'g' ? g : null }, by === 'g' && h('p', {}, `קבוצה ${g}: ${STATIONS[g].title} | `, madeWith(g)), h('h1', {}, QUESTIONS[q].q)),
-    by === 'g' ? h('div', { className: 'answers' }, list.length ? list.map(r => card(r, q)) : h('p', { className: 'empty' }, 'עוד אין תשובות לשאלה הזאת. הן יופיעו כאן מיד כשיישלחו.'))
-      : h('div', { className: 'answers cols' }, [1, 2, 3, 4].map(x => h('section', { className: 'col', 'data-g': x }, h('h2', {}, h('span', { className: 'num' }, x), STATIONS[x].title), said(x, q).length ? said(x, q).map(r => card(r, q)) : h('p', { className: 'empty' }, 'עוד אין תשובות')))),
+    by === 'g' ? h('div', { className: 'answers' }, list.length ? list.map(r => card(r, q)) : h('p', { className: 'empty' }, 'הקבוצה עוד לא ענתה על השאלה הזאת. התשובה תופיע כאן כשתישלח.'))
+      : h('div', { className: 'answers cols' }, [1, 2, 3, 4].map(x => h('section', { className: 'col', 'data-g': x }, h('h2', {}, h('span', { className: 'num' }, x), STATIONS[x].title), said(x, q).length ? said(x, q).map(r => card(r, q)) : h('p', { className: 'empty' }, 'עוד אין תשובה')))),
     h('div', { className: 'step' }, h('button', { type: 'button', disabled: first, onclick: () => move(-1) }, 'הקודם'), h('button', { type: 'button', className: 'primary', disabled: last, onclick: () => move(1) }, 'הבא')),
   ];
 }
@@ -107,7 +107,7 @@ function set() {
     if (!armed) { armed = true; b.textContent = 'למחוק לצמיתות? לחיצה נוספת תמחק'; setTimeout(() => { if (armed) { armed = false; b.textContent = label } }, 5000); return }
     armed = false; b.disabled = true; try { await host('reset', { what }); b.textContent = 'נמחק ✓'; poll() } catch { b.textContent = 'המחיקה לא הצליחה' } setTimeout(() => { b.disabled = false; b.textContent = label }, 2500) } }, label) };
   return h('div', { className: 'page' }, h('h1', {}, 'הגדרות'), h('p', {}, 'קישור שיישמר כאן יופיע למשתתפות ככפתור לפתיחת הכלי.'), form,
-    h('section', { className: 'sec' }, h('h2', {}, 'סיכום הדיון'), h('div', { className: 'btns' }, copyBtn('העתקת כל המסקנות', () => [1, 2, 3, 4].map(x => [`קבוצה ${x}: ${STATIONS[x].title}`, ...QUESTIONS.map((s, i) => [s.q, ...said(x, i).map(r => '- ' + r.a[i] + (r.name ? ` (${r.name})` : ''))].join('\n'))].join('\n\n')).join('\n\n\n')))),
+    h('section', { className: 'sec' }, h('h2', {}, 'סיכום הדיון'), h('div', { className: 'btns' }, copyBtn('העתקת כל המסקנות', () => [1, 2, 3, 4].map(x => [`קבוצה ${x}: ${STATIONS[x].title}`, ...QUESTIONS.map((s, i) => [s.q, ...said(x, i).map(r => r.a[i])].join('\n'))].join('\n\n')).join('\n\n\n')))),
     h('section', { className: 'sec' }, h('h2', {}, 'ניקוי לפני הסדנה'), h('p', {}, 'מתאים אחרי תרגול. אי אפשר לשחזר תשובות שנמחקו.'), h('div', { className: 'btns' }, wipe('מחיקת תשובות התחנות', 'station/'), wipe('מחיקת התשובות האישיות', 'personal/'))));
 }
 async function poll() {
@@ -127,7 +127,8 @@ function login() {
   document.body.className = 'studs';
   document.body.replaceChildren(h('div', { className: 'login' }, h('h1', {}, 'כניסת מנחה'), h('form', { async onsubmit(e) { e.preventDefault(); err.textContent = ''; code = input.value.trim();
     try { await host('stations'); try { sessionStorage.setItem('st:code', code) } catch {} start() } catch (x) { err.textContent = x.code === 'code' ? 'הקוד אינו נכון.' : 'אין חיבור כרגע. נסי שוב.'; code = ''; input.select() } } },
-    h('label', { htmlFor: 'code' }, 'קוד מנחה'), input, err, h('button', { className: 'primary' }, 'כניסה'))));
+    h('label', { htmlFor: 'code' }, 'קוד מנחה'), input, err, h('button', { className: 'primary' }, 'כניסה')),
+    h('a', { href: './', style: 'display:inline-block;margin-top:18px;color:inherit' }, 'חזרה למסך המשתתפות')));
   input.focus();
 }
 let saved = ''; try { saved = sessionStorage.getItem('st:code') || '' } catch {}

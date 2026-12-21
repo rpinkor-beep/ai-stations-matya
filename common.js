@@ -28,7 +28,6 @@ const store = {
 };
 // One database function answers every request. It checks the facilitator code on the server.
 async function api(route, body) {
-  if (!API_URL) return demoApi(route, body || {});
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
   try {
     const r = await fetch(API_URL, { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json', apikey: API_KEY }, body: JSON.stringify({ body: { ...body, route } }) });
@@ -37,20 +36,3 @@ async function api(route, body) {
     return d;
   } finally { clearTimeout(t) }
 }
-
-// Until API_URL is set, answers stay in this browser only and a banner says so.
-const demoRows = p => Object.keys(localStorage).filter(k => k.startsWith('demo:' + p)).sort().map(k => ({ ...JSON.parse(localStorage[k]), key: k }));
-function demoApi(route, b) {
-  if (route === 'config') return { links: store.get('demoLinks', { 1: 'https://share.gemini.google/FgqSqml7CTXN', 4: 'https://share.gemini.google/RikvvGT2lQfx' }) };
-  if (route === 'answer') {
-    const { id, name, kind, group, answers, tools, other, level, hope, learn } = b;
-    const row = kind === 'station' ? { group, name, a: answers.map(x => (x || '').trim()) } : { name, tools, other, level, hope, learn };
-    if (!(kind === 'station' ? row.a : [...tools, other, level, hope, learn]).some(Boolean)) throw Object.assign(new Error('empty'), { code: 'empty' });
-    localStorage['demo:' + (kind === 'station' ? `station/${group}/` : 'personal/') + id] = JSON.stringify(row);
-  } else if (b.action === 'stations') return { rows: demoRows('station/'), personalCount: demoRows('personal/').length };
-  else if (b.action === 'personal') return { rows: demoRows('personal/') };
-  else if (b.action === 'links') store.set('demoLinks', b.links);
-  else if (b.action === 'reset') demoRows(b.what).forEach(r => localStorage.removeItem(r.key));
-  return { ok: true };
-}
-if (!API_URL) addEventListener('DOMContentLoaded', () => document.documentElement.append(h('p', { style: 'position:fixed;inset:auto 0 0;z-index:9;margin:0;padding:8px 16px;background:#a3160c;color:#fff;text-align:center;font:700 15px/1.4 Assistant,Arial,sans-serif' }, 'הדגמה: התשובות נשמרות רק במכשיר הזה ועוד לא מסתנכרנות')));

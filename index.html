@@ -30,10 +30,12 @@ fieldset{border:0;padding:0;margin-inline:0;margin-bottom:0}
 .chips input:checked+span{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:700}.chips input:checked+span::before{content:"✓";margin-inline-end:.45rem}
 .chips input:focus-visible+span{outline:4px solid #1a73ff;outline-offset:3px}
 .send{width:100%;min-height:60px;font-size:1.15rem}
-.ok{background:#e2f3ea;border:2px solid var(--c3);border-radius:8px;padding:18px}.ok h2{color:var(--c3)}.ok .btns{display:grid;gap:10px;margin-top:14px}
+.ok{background:#e2f3ea;border:2px solid var(--c3);border-radius:8px;padding:18px}.ok h2{color:var(--c3)}.ok svg{display:block;width:190px;height:auto;margin:14px auto 4px;background:#fff;border-radius:8px}.ok .cap{text-align:center;font-weight:700}
+.ok .btns{display:grid;gap:10px;margin-top:14px}
 footer{padding:0 0 32px}footer a{color:var(--soft);display:inline-block;padding:12px 0}
 .hero .bar a{min-height:44px;padding:.3rem .9rem}
 </style></head><body><div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer></script>
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script>
@@ -53,7 +55,7 @@ const FAIL = 'השליחה לא הצליחה. מה שכתבתן שמור בטל�
 
 function home() {
   const marks = {};
-  refresh = () => { for (const g in marks) marks[g].hidden = !(groups[g] || []).some(Boolean) };
+  refresh = () => { for (const g in marks) marks[g].hidden = !(groups[g] || []).slice(0, 3).some(Boolean) };
   const page = [
     h('header', { className: 'hero studs' }, h('div', { className: 'wrap' },
       h('div', { className: 'bar' }, h('a', { className: 'btn', href: 'host.html' }, 'כניסת מנחה'), sizeBtn()),
@@ -65,7 +67,7 @@ function home() {
         h('span', {}, h('strong', {}, h('span', {}, `קבוצה ${g}: `), STATIONS[g].title), h('small', {}, madeWith(g)),
           marks[g] = h('small', { className: 'done', hidden: true }, 'הקבוצה ענתה ✓')))))),
       h('section', { className: 'me' }, h('h2', {}, 'החלק האישי'),
-        h('p', {}, 'כל אחת ממלאת בנפרד, מהטלפון שלה או מהטלפון של הנציגה. התשובות מגיעות למנחה בלבד ולא יוקרנו.'),
+        h('p', {}, 'כל אחת ממלאת מהטלפון שלה. מי שאין לה טלפון זמין יכולה למלא מהטלפון של הנציגה. התשובות מגיעות למנחה בלבד ולא יוקרנו.'),
         h('button', { type: 'button', className: 'primary', onclick: () => go('me') }, 'למילוי אישי'))),
   ];
   refresh(); return page;
@@ -74,19 +76,22 @@ const area = (id, label, value, oninput) => { const el = h('textarea', { id, max
 
 // The group shares one answer. base = what the server has, v = what is on screen; only changed fields are sent.
 function station(g) {
-  const s = STATIONS[g], key = 'grp' + g, d = load(key, { base: ['', '', ''], v: ['', '', ''] });
+  const s = STATIONS[g], key = 'grp' + g, d = load(key, { base: [], v: [] });
+  for (const i of [0, 1, 2, 3]) { d.base[i] ??= ''; d.v[i] ??= '' } // items 0-2 are the questions, 3 is the members' names
   const slot = h('div'), status = h('div', { role: 'status' }), err = h('p', { className: 'err', role: 'alert', hidden: true });
   const keep = () => save(key, { base: [...d.base], v: [...d.v] });
   const btn = h('button', { className: 'primary send' });
   const label = () => btn.textContent = d.base.some(Boolean) ? 'עדכון תשובות הקבוצה' : 'שליחת תשובות הקבוצה';
   let sending = false;
   const fields = QUESTIONS.map((q, i) => area('q' + i, `${i + 1}. ${q.q}`, d.v[i], e => { d.v[i] = e.target.value; keep(); err.hidden = true; status.replaceChildren() }));
+  const who = h('input', { id: 'who', autocomplete: 'off', maxLength: 300, placeholder: 'לדוגמה: דנה, מיכל, יעל', value: d.v[3], oninput(e) { d.v[3] = e.target.value; keep(); err.hidden = true; status.replaceChildren() } });
+  fields.push([h('div', {}, h('label', { htmlFor: 'who' }, 'שמות חברות הקבוצה'), who), who]);
   refresh = () => {
     slot.replaceChildren(/^https:\/\//.test(links[g] || '')
       ? h('a', { className: 'btn open', href: links[g], target: '_blank', rel: 'noopener' }, 'פתיחת הכלי בחלון חדש')
       : h('p', { className: 'note' }, 'הכלי מחכה לכן בתחנה.'));
     if (sending || !loaded) return;
-    const now = groups[g] || ['', '', ''];
+    const now = [0, 1, 2, 3].map(i => groups[g]?.[i] || '');
     fields.forEach(([, el], i) => {
       if (d.v[i].trim() === d.base[i] && document.activeElement !== el) { d.v[i] = now[i]; if (el.value !== now[i]) el.value = now[i]; d.base[i] = now[i] }
     });
@@ -95,25 +100,27 @@ function station(g) {
   const form = h('form', { noValidate: true, async onsubmit(e) {
     e.preventDefault(); err.hidden = true;
     const v = d.v.map(t => t.trim());
-    if (!v.some(Boolean)) { err.textContent = 'עוד לא נכתבה תשובה. כתבו לפחות תשובה אחת ואז שלחו.'; err.hidden = false; return }
+    if (!v[3]) { err.textContent = 'חסרים שמות חברות הקבוצה.'; err.hidden = false; who.focus(); return }
+    if (!v.slice(0, 3).some(Boolean)) { err.textContent = 'עוד לא נכתבה תשובה. כתבו לפחות תשובה אחת ואז שלחו.'; err.hidden = false; return }
     sending = btn.disabled = true; btn.textContent = 'שולחות…';
     try {
       await api('answer', { kind: 'station', group: String(g), answers: v.map((t, i) => t === d.base[i] ? null : t) });
       d.base = v; keep();
       groups = { ...groups, [g]: v };
-      status.replaceChildren(h('div', { className: 'ok' }, h('h2', {}, 'תשובות הקבוצה נשלחו'), h('p', {}, 'עכשיו כל אחת ממלאת את החלק האישי, מהטלפון שלה או מהטלפון הזה.'),
-        h('div', { className: 'btns' }, h('button', { type: 'button', className: 'primary', onclick: () => go('me') }, 'לחלק האישי'), h('button', { type: 'button', onclick: () => go('') }, 'חזרה לתחנות'))));
+      status.replaceChildren(h('div', { className: 'ok' }, h('h2', {}, 'תשובות הקבוצה נשלחו'), h('p', {}, 'עכשיו כל אחת ממלאת את החלק האישי. חברות הקבוצה סורקות את הקוד הזה וממלאות מהטלפון שלהן:'),
+        qr(new URL('.', location.href).href + '#me', 'קוד QR לחלק האישי'), h('p', { className: 'cap' }, 'סריקה לחלק האישי'),
+        h('div', { className: 'btns' }, h('button', { type: 'button', className: 'primary', onclick: () => go('me') }, 'למילוי בטלפון הזה'), h('button', { type: 'button', onclick: () => go('') }, 'חזרה לתחנות'))));
       status.scrollIntoView({ block: 'center' });
     } catch { err.textContent = FAIL; err.hidden = false }
     sending = btn.disabled = false; label();
-  } }, fields.map(f => f[0]), err, btn, status);
+  } }, fields[3][0], fields.slice(0, 3).map(f => f[0]), err, btn, status);
   label(); refresh();
   return [
     h('header', { className: 'head', 'data-g': g }, h('div', { className: 'wrap' }, h('div', { className: 'bar' }, back(), sizeBtn()),
       h('div', { className: 'row' }, h('span', { className: 'num', 'aria-hidden': 'true' }, g), h('h1', {}, h('span', {}, `קבוצה ${g}: `), s.title)),
       s.sub && h('p', {}, s.sub), h('p', {}, madeWith(g)))),
     h('main', { className: 'wrap' }, slot,
-      h('p', { className: 'note', style: 'margin-bottom:26px' }, 'עונות יחד: נציגה אחת כותבת בשם כל הקבוצה. התשובות יוצגו על המסך בדיון. אפשר גם להכתיב, בעזרת המיקרופון שבמקלדת.'), form),
+      h('p', { className: 'note', style: 'margin-bottom:26px' }, 'עונות יחד: נציגה אחת כותבת בשם כל הקבוצה. השמות והתשובות יוצגו על המסך בדיון. אפשר גם להכתיב, בעזרת המיקרופון שבמקלדת.'), form),
   ];
 }
 

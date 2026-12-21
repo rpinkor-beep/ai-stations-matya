@@ -36,3 +36,12 @@ async function api(route, body) {
     return d;
   } finally { clearTimeout(t) }
 }
+
+// QR code as SVG, or nothing if the library did not load.
+function qr(url, label) {
+  try { const c = qrcode(0, 'M'); c.addData(url); c.make(); const n = c.getModuleCount(); let p = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (c.isDark(y, x)) p += `M${x} ${y}h1v1h-1z`;
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), d = document.createElementNS(s.namespaceURI, 'path');
+    s.setAttribute('viewBox', `-3 -3 ${n + 6} ${n + 6}`); s.setAttribute('role', 'img'); s.setAttribute('aria-label', label); s.setAttribute('shape-rendering', 'crispEdges'); d.setAttribute('d', p); s.append(d); return s;
+  } catch { return '' }
+}

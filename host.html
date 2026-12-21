@@ -27,6 +27,7 @@ main{flex:1;display:flex;flex-direction:column}
 .a:focus-visible{outline:4px solid #1a73ff}
 .a[aria-pressed=true]{background:var(--yellow)}
 .cols{grid-template-columns:repeat(4,minmax(0,1fr))}.col{display:grid;gap:12px;align-content:start}.col h2{display:flex;gap:.7rem;align-items:center;font-size:1.15rem}.cols .a{font-size:clamp(1.05rem,1.35vw,1.4rem);padding:16px 18px}
+.stops small.who{color:var(--ink);font-weight:700}.q .who{margin-top:.6rem;font-weight:700}.col h2 small{display:block;font:700 .95rem/1.35 Assistant,Arial,sans-serif;color:var(--soft);margin-top:.2rem}
 .empty{color:var(--soft);font-size:1.15rem}
 .step{display:flex;justify-content:space-between;gap:12px;padding:14px clamp(20px,3vw,48px);border-top:2px solid var(--line);position:sticky;bottom:0;background:#fff}
 .page{width:min(1000px,100%);margin:0 auto;padding:28px 20px}.page h1{font-size:1.9rem}.page>p{margin:.5rem 0 1.2rem}
@@ -52,19 +53,13 @@ const open = k => { view = k; me = null; drawNav(); draw(); scrollTo(0, 0) };
 const draw = () => main.replaceChildren(...[{ lobby, show, me: mine, set }[view]()].flat().filter(Boolean));
 const of = x => rows.filter(r => r.group === String(x));
 const said = (x, i) => of(x).filter(r => r.a[i]);
+const members = x => of(x)[0]?.a[3] || '';
 const amount = x => { const n = QUESTIONS.filter((s, i) => said(x, i).length).length; return n ? `נענו ${n} מתוך 3` : 'עוד אין תשובות' };
 
-function qr() {
-  try { const c = qrcode(0, 'M'); c.addData(joinUrl); c.make(); const n = c.getModuleCount(); let p = '';
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (c.isDark(y, x)) p += `M${x} ${y}h1v1h-1z`;
-    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), d = document.createElementNS(s.namespaceURI, 'path');
-    s.setAttribute('viewBox', `-3 -3 ${n + 6} ${n + 6}`); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'קוד QR לכניסת משתתפות'); s.setAttribute('shape-rendering', 'crispEdges'); d.setAttribute('d', p); s.append(d); return s;
-  } catch { return '' }
-}
 const lobby = () => h('div', { className: 'lobby' },
-  h('div', { className: 'join studs' }, h('div', { className: 'sign' }, h('h1', {}, 'סורקות ומצטרפות'), qr(), h('bdi', { dir: 'ltr' }, joinUrl.replace(/^https?:\/\//, '')))),
+  h('div', { className: 'join studs' }, h('div', { className: 'sign' }, h('h1', {}, 'סורקות ומצטרפות'), qr(joinUrl, 'קוד QR לכניסת משתתפות'), h('bdi', { dir: 'ltr' }, joinUrl.replace(/^https?:\/\//, '')))),
   h('div', { className: 'stops' }, [1, 2, 3, 4].map(x => h('button', { type: 'button', 'data-g': x, onclick() { by = 'g'; g = x; q = 0; open('show') } },
-    h('span', { className: 'num' }, x), h('span', { className: 't' }, STATIONS[x].title, h('small', {}, madeWith(x))), h('span', { className: 'n' }, amount(x))))));
+    h('span', { className: 'num' }, x), h('span', { className: 't' }, STATIONS[x].title, h('small', {}, madeWith(x)), members(x) && h('small', { className: 'who' }, members(x))), h('span', { className: 'n' }, amount(x))))));
 
 const card = (r, i) => { const k = r.key + i; return h('button', { type: 'button', className: 'a', 'aria-pressed': String(lit.has(k)), onclick(e) { lit.has(k) ? lit.delete(k) : lit.add(k); e.currentTarget.setAttribute('aria-pressed', lit.has(k)) } }, r.a[i]) };
 const press = (on, t, f, x) => h('button', { type: 'button', 'aria-pressed': String(on), 'data-g': x, onclick() { f(); draw() } }, t);
@@ -79,9 +74,9 @@ function show() {
     h('div', { className: 'pick' }, press(by === 'g', 'לפי קבוצה', () => by = 'g'), press(by === 'q', 'השוואה בין הקבוצות', () => by = 'q'), h('i'),
       by === 'g' && [1, 2, 3, 4].map(x => press(g === x, `קבוצה ${x}`, () => g = x, x)), by === 'g' && h('i'),
       QUESTIONS.map((s, i) => press(q === i, s.short, () => q = i))),
-    h('div', { className: 'q', 'data-g': by === 'g' ? g : null }, by === 'g' && h('p', {}, `קבוצה ${g}: ${STATIONS[g].title} | `, madeWith(g)), h('h1', {}, QUESTIONS[q].q)),
+    h('div', { className: 'q', 'data-g': by === 'g' ? g : null }, by === 'g' && h('p', {}, `קבוצה ${g}: ${STATIONS[g].title} | `, madeWith(g)), h('h1', {}, QUESTIONS[q].q), by === 'g' && members(g) && h('p', { className: 'who' }, 'חברות הקבוצה: ', members(g))),
     by === 'g' ? h('div', { className: 'answers' }, list.length ? list.map(r => card(r, q)) : h('p', { className: 'empty' }, 'הקבוצה עוד לא ענתה על השאלה הזאת. התשובה תופיע כאן כשתישלח.'))
-      : h('div', { className: 'answers cols' }, [1, 2, 3, 4].map(x => h('section', { className: 'col', 'data-g': x }, h('h2', {}, h('span', { className: 'num' }, x), STATIONS[x].title), said(x, q).length ? said(x, q).map(r => card(r, q)) : h('p', { className: 'empty' }, 'עוד אין תשובה')))),
+      : h('div', { className: 'answers cols' }, [1, 2, 3, 4].map(x => h('section', { className: 'col', 'data-g': x }, h('h2', {}, h('span', { className: 'num' }, x), h('span', {}, STATIONS[x].title, members(x) && h('small', { className: 'who' }, members(x)))), said(x, q).length ? said(x, q).map(r => card(r, q)) : h('p', { className: 'empty' }, 'עוד אין תשובה')))),
     h('div', { className: 'step' }, h('button', { type: 'button', disabled: first, onclick: () => move(-1) }, 'הקודם'), h('button', { type: 'button', className: 'primary', disabled: last, onclick: () => move(1) }, 'הבא')),
   ];
 }
@@ -107,7 +102,7 @@ function set() {
     if (!armed) { armed = true; b.textContent = 'למחוק לצמיתות? לחיצה נוספת תמחק'; setTimeout(() => { if (armed) { armed = false; b.textContent = label } }, 5000); return }
     armed = false; b.disabled = true; try { await host('reset', { what }); b.textContent = 'נמחק ✓'; poll() } catch { b.textContent = 'המחיקה לא הצליחה' } setTimeout(() => { b.disabled = false; b.textContent = label }, 2500) } }, label) };
   return h('div', { className: 'page' }, h('h1', {}, 'הגדרות'), h('p', {}, 'קישור שיישמר כאן יופיע למשתתפות ככפתור לפתיחת הכלי.'), form,
-    h('section', { className: 'sec' }, h('h2', {}, 'סיכום הדיון'), h('div', { className: 'btns' }, copyBtn('העתקת כל המסקנות', () => [1, 2, 3, 4].map(x => [`קבוצה ${x}: ${STATIONS[x].title}`, ...QUESTIONS.map((s, i) => [s.q, ...said(x, i).map(r => r.a[i])].join('\n'))].join('\n\n')).join('\n\n\n')))),
+    h('section', { className: 'sec' }, h('h2', {}, 'סיכום הדיון'), h('div', { className: 'btns' }, copyBtn('העתקת כל המסקנות', () => [1, 2, 3, 4].map(x => [`קבוצה ${x}: ${STATIONS[x].title}`, members(x) && 'חברות הקבוצה: ' + members(x), ...QUESTIONS.map((s, i) => [s.q, ...said(x, i).map(r => r.a[i])].join('\n'))].filter(Boolean).join('\n\n')).join('\n\n\n')))),
     h('section', { className: 'sec' }, h('h2', {}, 'ניקוי לפני הסדנה'), h('p', {}, 'מתאים אחרי תרגול. אי אפשר לשחזר תשובות שנמחקו.'), h('div', { className: 'btns' }, wipe('מחיקת תשובות התחנות', 'station/'), wipe('מחיקת התשובות האישיות', 'personal/'))));
 }
 async function poll() {

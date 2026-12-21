@@ -1,6 +1,4 @@
--- Earlier rows were one per phone; now there is one row per group.
-update public.workshop_answers set key = 'station/' || (data->>'group') where kind = 'station' and key ~ '^station/[1-4]/';
-
+-- Adds the names of the group members to the shared group answer.
 create or replace function public.stations_api(body jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -16,13 +14,13 @@ begin
 
   if route = 'answer' then
     if body->>'kind' = 'station' and grp ~ '^[1-4]$' then
-      -- One shared answer per group. A null item means "not changed", so two phones in a group do not erase each other.
+      -- One shared answer per group: items 0-2 are the questions, item 3 is the members' names. A null item means "not changed", so two phones in a group do not erase each other.
       if jsonb_typeof(body->'answers') is distinct from 'array' then return '{"error":"bad_request"}'; end if;
-      d := jsonb_build_array(left(btrim(body#>>'{answers,0}'), 2000), left(btrim(body#>>'{answers,1}'), 2000), left(btrim(body#>>'{answers,2}'), 2000));
+      d := jsonb_build_array(left(btrim(body#>>'{answers,0}'), 2000), left(btrim(body#>>'{answers,1}'), 2000), left(btrim(body#>>'{answers,2}'), 2000), left(btrim(body#>>'{answers,3}'), 300));
       insert into public.workshop_answers as w (key, kind, data)
-        values ('station/' || grp, 'station', jsonb_build_object('group', grp, 'a', jsonb_build_array(coalesce(d->>0, ''), coalesce(d->>1, ''), coalesce(d->>2, ''))))
+        values ('station/' || grp, 'station', jsonb_build_object('group', grp, 'a', jsonb_build_array(coalesce(d->>0, ''), coalesce(d->>1, ''), coalesce(d->>2, ''), coalesce(d->>3, ''))))
         on conflict (key) do update set updated_at = clock_timestamp(), data = jsonb_build_object('group', grp, 'a',
-          jsonb_build_array(coalesce(d->>0, w.data#>>'{a,0}'), coalesce(d->>1, w.data#>>'{a,1}'), coalesce(d->>2, w.data#>>'{a,2}')));
+          jsonb_build_array(coalesce(d->>0, w.data#>>'{a,0}'), coalesce(d->>1, w.data#>>'{a,1}'), coalesce(d->>2, w.data#>>'{a,2}'), coalesce(d->>3, w.data#>>'{a,3}', '')));
       return '{"ok":true}';
     elsif body->>'kind' = 'personal' and id ~ '^[a-z0-9-]{16,40}$' then
       if nm = '' then return '{"error":"name"}'; end if;

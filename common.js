@@ -26,14 +26,14 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('st:' + k)) ?? d } catch { return d } },
   set(k, v) { try { localStorage.setItem('st:' + k, JSON.stringify(v)) } catch {} },
 };
-// Text/plain keeps this a simple request, which Apps Script requires.
+// One database function answers every request. It checks the facilitator code on the server.
 async function api(route, body) {
   if (!API_URL) return demoApi(route, body || {});
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
   try {
-    const r = await fetch(API_URL, { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, route }) });
+    const r = await fetch(API_URL, { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json', apikey: API_KEY }, body: JSON.stringify({ body: { ...body, route } }) });
     const d = await r.json();
-    if (d.error) throw Object.assign(new Error(d.error), { code: d.error, data: d });
+    if (!r.ok || d.error) throw Object.assign(new Error(d.error || 'server'), { code: d.error || 'server', data: d });
     return d;
   } finally { clearTimeout(t) }
 }

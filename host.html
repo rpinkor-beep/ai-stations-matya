@@ -117,7 +117,7 @@ async function poll() {
     live.className = ''; live.textContent = 'מסונכרן ✓';
     if (s !== sig) { sig = s; rows = d.rows; count = d.personalCount; if (view === 'lobby' || view === 'show' || (view === 'me' && !me)) draw() }
   } catch { live.className = 'bad'; live.textContent = 'אין חיבור, מנסה שוב' }
-  clearTimeout(timer); timer = setTimeout(poll, 5000);
+  clearTimeout(timer); timer = setTimeout(poll, 4000);
 }
 addEventListener('keydown', e => { if (view !== 'show' || /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'ArrowLeft' || e.key === 'PageDown') { e.preventDefault(); move(1) } if (e.key === 'ArrowRight' || e.key === 'PageUp') { e.preventDefault(); move(-1) } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && code) poll() });
